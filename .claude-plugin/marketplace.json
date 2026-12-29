@@ -1,0 +1,14 @@
+{
+  "name": "wordkept",
+  "owner": {
+    "name": "MonkeyKingDev"
+  },
+  "description": "Portable AI work sessions",
+  "plugins": [
+    {
+      "name": "wordkept",
+      "source": "./",
+      "description": "Save a work session in one AI tool and continue it in another."
+    }
+  ]
+}

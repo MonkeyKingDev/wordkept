@@ -1,0 +1,29 @@
+{
+  "name": "wordkept",
+  "version": "0.4.0",
+  "private": true,
+  "type": "module",
+  "description": "Save a work session in one AI tool and continue it in another",
+  "bin": {
+    "wordkept": "runtime/cli.mjs"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "test": "node --test"
+  },
+  "files": [
+    ".claude-plugin",
+    "hooks",
+    "runtime",
+    "skills",
+    "benchmark",
+    "docs"
+  ],
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/MonkeyKingDev/wordkept.git"
+  }
+}
