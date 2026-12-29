@@ -4,19 +4,27 @@ import os from 'node:os';
 import crypto from 'node:crypto';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { DIR, LABEL, hasStore, getLink, setLink, save, writeFile, redact, lineage } from './core.mjs';
-import { readTranscript, copilotFile, claudeFile, discover } from './adapters.mjs';
+import { DIR, LABEL, hasStore, logError, getLink, setLink, save, writeFile, redact, lineage } from './core.mjs';
+import { readTranscript, copilotFile, claudeFile, claudeProjects, discover } from './adapters.mjs';
 
 // Before a project's first save there is no .wordkept, so the note of which chat is open waits in the system's temporary folder.
 const waiting = (root) => path.join(os.tmpdir(), `wordkept-live-${process.getuid?.() ?? 'u'}`, crypto.createHash('sha256').update(root).digest('hex').slice(0, 16));
 const chatDir = (root) => (hasStore(root) ? path.join(root, DIR, 'state', 'live') : waiting(root));
 const noteName = (harness, id) => `${harness}-${String(id).replace(/[^A-Za-z0-9_-]/g, '_')}.json`;
+// A note may only point at that chat's own transcript, where its tool keeps it. Otherwise a planted note could pull in any file.
+function genuine(root, x) {
+  if (!x || typeof x.chatId !== 'string' || !['claude', 'copilot', 'opencode'].includes(x.harness)) return false;
+  if (!x.transcript) return true;
+  if (x.harness === 'copilot') return path.resolve(x.transcript) === path.resolve(copilotFile(x.chatId));
+  if (x.harness === 'opencode') { try { return path.resolve(x.transcript) === path.resolve(opencodeFile(root, x.chatId)) && fs.lstatSync(x.transcript).isFile(); } catch { return false; } }
+  return path.basename(x.transcript) === `${x.chatId}.jsonl` && path.resolve(x.transcript).startsWith(path.resolve(claudeProjects()) + path.sep);
+}
 function liveNotes(root) {
   const out = new Map();
   for (const d of [waiting(root), path.join(root, DIR, 'state', 'live')]) {
     try {
-      if (process.getuid && fs.statSync(d).uid !== process.getuid()) continue; // someone else's folder
-      for (const f of fs.readdirSync(d)) { try { const x = JSON.parse(fs.readFileSync(path.join(d, f), 'utf8')); if (!out.has(f) || out.get(f).at <= x.at) out.set(f, x); } catch { /* unreadable */ } }
+      if (process.getuid && [d, path.dirname(d)].some((p) => fs.lstatSync(p).uid !== process.getuid() || !fs.lstatSync(p).isDirectory())) continue; // someone else's folder
+      for (const f of fs.readdirSync(d)) { try { const x = JSON.parse(fs.readFileSync(path.join(d, f), 'utf8')); if (genuine(root, x) && (!out.has(f) || out.get(f).at <= x.at)) out.set(f, x); } catch { /* unreadable */ } }
     } catch { /* none */ }
   }
   return [...out.values()];
@@ -103,7 +111,7 @@ export function catchUp(root, except) {
       if (!LABEL[l.harness] || (except?.chatId === l.chatId && except?.harness === l.harness)) continue;
       const file = l.transcript && fs.existsSync(l.transcript) ? l.transcript : findTranscript(root, l.harness, l.chatId);
       if (file && stamp(file) !== getLink(root, l.harness, l.chatId).seen) saveChat(root, l.harness, l.chatId, { auto: true, file, app: l.app });
-    } catch (e) { try { fs.appendFileSync(path.join(root, DIR, 'state', 'errors.log'), `${new Date().toISOString()} catch-up ${l.harness} ${e.stack}\n`); } catch { /* ignore */ } }
+    } catch (e) { logError(root, `catch-up ${l.harness} ${e.stack}`); }
   }
 }
 // Points a chat at the saved session it now continues.

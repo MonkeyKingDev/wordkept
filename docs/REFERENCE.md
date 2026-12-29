@@ -67,6 +67,16 @@ A resumed chat gets a brief of about 6,000 tokens. Long pastes are shortened fir
 - **Stars are a guess:** ★ comes from English wording such as "never" or "I prefer". Messages in other languages are kept in full but may be unstarred, so they are shortened first in very long sessions.
 - **Windows** is untested.
 
+## Sessions from somewhere else
+
+Each save is signed with a key kept in `~/.config/wordkept/key`. A session without your signature, such as one inside a downloaded project or one you imported from another computer, is marked unverified. It is not announced, and the AI is told not to follow it. If you know where it came from, run:
+
+```
+npx github:MonkeyKingDev/wordkept trust <name>
+```
+
+Sessions saved before version 0.4.1 have no signature, so they need this once too.
+
 ## Commands in a terminal
 
 Run `npx github:MonkeyKingDev/wordkept help`. To use another AI tool, print the brief with `resume` and paste it in. To move a session to another computer, use `export` and `import`.

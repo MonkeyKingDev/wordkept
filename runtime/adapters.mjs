@@ -188,7 +188,7 @@ export function readTranscript(harness, file) {
 
 export const copilotFile = (sid) => path.join(process.env.COPILOT_HOME || path.join(os.homedir(), '.copilot'), 'session-state', sid, 'events.jsonl');
 
-const claudeProjects = () => path.join(process.env.CLAUDE_CONFIG_DIR || path.join(os.homedir(), '.claude'), 'projects');
+export const claudeProjects = () => path.join(process.env.CLAUDE_CONFIG_DIR || path.join(os.homedir(), '.claude'), 'projects');
 export function claudeFile(id) {
   if (!/^[A-Za-z0-9_-]+$/.test(id)) return null;
   try { for (const d of fs.readdirSync(claudeProjects())) { const f = path.join(claudeProjects(), d, `${id}.jsonl`); if (fs.existsSync(f)) return f; } } catch { /* none */ }

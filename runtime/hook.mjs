@@ -3,11 +3,11 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { DIR, findRoot, hasStore, listSessions, loadMeta, brief, appOf, isControl } from './core.mjs';
+import { DIR, findRoot, hasStore, listSessions, loadMeta, brief, appOf, isControl, isTrusted, logError } from './core.mjs';
 import { noteLive, notePrompt, catchUp, saveChat, getLink, setLink, findTranscript } from './live.mjs';
 
 export function startNote(root) {
-  const all = listSessions(root); if (!all.length) return '';
+  const all = listSessions(root).filter((s) => isTrusted(root, s.last)); if (!all.length) return ''; // never announce sessions that came with a downloaded project
   const named = all.filter((s) => !s.auto).slice(0, 5), show = named.length ? named : all.slice(0, 1);
   return `This project has saved work sessions (wordkept). Newest: ${show.map((s) => `"${s.name}" (v${s.last.version}, ${appOf(s.last)}, ${s.last.savedAt.slice(0, 16).replace('T', ' ')} UTC)`).join(', ')}. If the user wants to continue earlier work, call wordkept_resume before doing anything else. Otherwise ignore this.`;
 }
@@ -31,7 +31,7 @@ function main() {
     if (!id) return;
     const transcript = input.transcript_path || input.transcriptPath || findTranscript(root, harness, id);
     const say = (text) => { if (text) process.stdout.write(JSON.stringify(harness === 'copilot' ? { additionalContext: text } : { hookSpecificOutput: { hookEventName: event, additionalContext: text } })); };
-    const recall = () => { const l = getLink(root, harness, id); return l.name ? brief(root, loadMeta(root, l.name, l.version), { budget: 5000, wordsOnly: true }) : ''; };
+    const recall = () => { const l = getLink(root, harness, id); const m = l.name && loadMeta(root, l.name, l.version); return m && isTrusted(root, m) ? brief(root, m, { budget: 5000, wordsOnly: true }) : ''; };
     if (event === 'SessionStart') {
       noteLive(root, harness, id, transcript);
       catchUp(root, input.source === 'compact' ? undefined : { harness, chatId: id });
@@ -48,7 +48,7 @@ function main() {
     if (transcript && fs.existsSync(transcript)) saveChat(root, harness, id, { auto: true, file: transcript }, input.last_assistant_message);
     if (event === 'PreCompact' && harness === 'copilot') setLink(root, harness, id, { compacted: true });
   } catch (e) {
-    try { if (root) fs.appendFileSync(path.join(root, DIR, 'state', 'errors.log'), `${new Date().toISOString()} ${event} ${e.stack}\n`); } catch { /* nothing more to do */ }
+    if (root) logError(root, `${event} ${e.stack}`);
   }
 }
 if (process.argv[1] && path.basename(process.argv[1]) === 'hook.mjs') main();

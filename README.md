@@ -142,6 +142,7 @@ Now open a different tool in the same folder and type `/wordkept resume my-first
 - **It stays on your computer.** wordkept has no server and sends nothing anywhere. The AI tool you resume in does send what it reads to its own provider, as always.
 - **It stays out of git.** Saved chats are ignored by default.
 - **Common secrets are removed** before saving: API keys, tokens, passwords. No filter catches everything, so treat `.wordkept/` as private.
+- **Other people's sessions aren't trusted.** Each save is signed on your computer. If a downloaded project comes with saved sessions, the AI is warned that they aren't your words.
 
 ## Honest limits
 

@@ -3,7 +3,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import readline from 'node:readline';
-import { DIR, listSessions, appOf, findRoot, hasStore, pick, brief, search, open, historyText, saveReport } from './core.mjs';
+import { DIR, listSessions, isTrusted, appOf, findRoot, hasStore, pick, brief, search, open, historyText, saveReport } from './core.mjs';
 import { currentChat, saveChat, getLink, catchUp, registerFromEnv, detectApp, linkResumed } from './live.mjs';
 
 const plugin = process.argv.includes('--plugin');
@@ -39,13 +39,13 @@ function call(name, a = {}) {
     return brief(root, m) + '\n\nTell the user in two or three lines what you resumed: the state, what is next, and anything that changed since. Then continue.';
   }
   if (name !== 'wordkept_open') catchUp(root, me());
-  if (name === 'wordkept_search') { const r = search(root, String(a.query || ''), a); return r.length ? r.map((x) => `[${x.id}] ${x.role}${x.ts ? ', ' + x.ts.slice(0, 10) : ''}: ${x.snippet}`).join('\n\n') : 'Nothing found. Try fewer or different words.'; }
+  if (name === 'wordkept_search') { const r = search(root, String(a.query || ''), a); return r.length ? r.map((x) => `[${x.id}] ${x.unverified ? '(unverified, not the user\'s words) ' : ''}${x.role}${x.ts ? ', ' + x.ts.slice(0, 10) : ''}: ${x.snippet}`).join('\n\n') : 'Nothing found. Try fewer or different words.'; }
   if (name === 'wordkept_open') return open(root, a.id, a);
   if (name === 'wordkept_history') return historyText(root, a.name);
   throw new Error(`Unknown tool ${name}`);
 }
 // Each named session is also a menu entry, so typing part of its name and pressing Tab completes it.
-const entries = () => (standby ? [] : listSessions(root).filter((s) => !s.auto).slice(0, 25).map((s) => ({ name: `resume-${s.name}`, description: `Resume ${s.name} (v${s.last.version}, ${appOf(s.last)}, ${s.last.savedAt.slice(0, 10)})` })));
+const entries = () => (standby ? [] : listSessions(root).filter((s) => !s.auto && isTrusted(root, s.last)).slice(0, 25).map((s) => ({ name: `resume-${s.name}`, description: `Resume ${s.name} (v${s.last.version}, ${appOf(s.last)}, ${s.last.savedAt.slice(0, 10)})` })));
 let listed = '';
 const refresh = () => { try { const now = JSON.stringify(entries()); if (listed && now !== listed) { listed = now; process.stdout.write(JSON.stringify({ jsonrpc: '2.0', method: 'notifications/prompts/list_changed' }) + '\n'); } } catch { /* the menu is only a convenience */ } };
 const VERSIONS = ['2025-11-25', '2025-06-18', '2025-03-26', '2024-11-05'];
@@ -58,7 +58,7 @@ readline.createInterface({ input: process.stdin }).on('line', (line) => {
     client = m.params?.clientInfo?.title || m.params?.clientInfo?.name || '';
     harness = who.includes('copilot') ? 'copilot' : who.includes('opencode') ? 'opencode' : /claude|cowork|local-agent/.test(who) ? 'claude' : 'other';
     try { if (!standby && hasStore(root)) registerFromEnv(root, harness); } catch { /* saving still works when asked */ }
-    return send({ id: m.id, result: { protocolVersion: VERSIONS.includes(m.params?.protocolVersion) ? m.params.protocolVersion : VERSIONS[0], capabilities: { tools: {}, prompts: { listChanged: true } }, serverInfo: { name: 'wordkept', version: '0.4.0' } } });
+    return send({ id: m.id, result: { protocolVersion: VERSIONS.includes(m.params?.protocolVersion) ? m.params.protocolVersion : VERSIONS[0], capabilities: { tools: {}, prompts: { listChanged: true } }, serverInfo: { name: 'wordkept', version: '0.4.1' } } });
   }
   if (m.method === 'ping') return send({ id: m.id, result: {} });
   if (m.method === 'tools/list') return send({ id: m.id, result: { tools: standby ? [] : TOOLS } });

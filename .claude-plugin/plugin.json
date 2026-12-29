@@ -1,6 +1,6 @@
 {
   "name": "wordkept",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "description": "Save a work session in one AI tool and continue it in another, with your feedback kept word for word.",
   "mcpServers": {
     "wordkept": {

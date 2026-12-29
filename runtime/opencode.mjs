@@ -2,16 +2,16 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { DIR, redact, findRoot, hasStore, writeFile, loadMeta, brief } from './core.mjs';
+import { DIR, redact, ensureStore, isTrusted, logError, findRoot, hasStore, writeFile, loadMeta, brief } from './core.mjs';
 import { noteLive, saveChat, getLink, setLink, opencodeFile } from './live.mjs';
 import { startNote } from './hook.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 export const WordkeptPlugin = async ({ client, directory }) => {
   const root = findRoot(directory), notes = new Map(), child = new Map();
-  const quiet = async (what, fn) => { try { return await fn(); } catch (e) { try { fs.appendFileSync(path.join(root, DIR, 'state', 'errors.log'), `${new Date().toISOString()} opencode ${what} ${e.stack}\n`); } catch { /* ignore */ } } };
+  const quiet = async (what, fn) => { try { return await fn(); } catch (e) { logError(root, `opencode ${what} ${e.stack}`); } };
   const isChild = async (id) => { if (!child.has(id)) child.set(id, !!(await client.session.get({ path: { id } })).data?.parentID); return child.get(id); };
-  const dump = async (id) => { const r = await client.session.messages({ path: { id } }); if (!r.data) throw new Error('OpenCode gave no messages'); writeFile(opencodeFile(root, id), JSON.stringify(r.data, (k, v) => (typeof v === 'string' ? redact(v) : v))); noteLive(root, 'opencode', id, opencodeFile(root, id)); };
+  const dump = async (id) => { ensureStore(root); const r = await client.session.messages({ path: { id } }); if (!r.data) throw new Error('OpenCode gave no messages'); writeFile(opencodeFile(root, id), JSON.stringify(r.data, (k, v) => (typeof v === 'string' ? redact(v) : v))); noteLive(root, 'opencode', id, opencodeFile(root, id)); };
   const autosave = async (id) => { if (!hasStore(root) || await isChild(id)) return; await dump(id); saveChat(root, 'opencode', id, { auto: true }); };
   if (!here.startsWith(path.join(root, DIR)) && fs.existsSync(path.join(root, DIR, 'runtime', 'opencode.mjs'))) return {}; // the project has its own copy
   return {
@@ -35,7 +35,7 @@ export const WordkeptPlugin = async ({ client, directory }) => {
       if (!sessionID || !hasStore(root)) return;
       const l = getLink(root, 'opencode', sessionID);
       const key = l.compacted ? `${l.name}@${l.version}` : 'start';
-      if (notes.get(sessionID)?.key !== key) notes.set(sessionID, { key, text: l.compacted ? brief(root, loadMeta(root, l.name, l.version), { budget: 5000, wordsOnly: true }) : startNote(root) });
+      if (notes.get(sessionID)?.key !== key) notes.set(sessionID, { key, text: l.compacted && isTrusted(root, loadMeta(root, l.name, l.version)) ? brief(root, loadMeta(root, l.name, l.version), { budget: 5000, wordsOnly: true }) : startNote(root) });
       if (notes.get(sessionID).text) output.system.push(notes.get(sessionID).text);
     }),
   };

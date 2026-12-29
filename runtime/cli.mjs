@@ -5,7 +5,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import readline from 'node:readline/promises';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { DIR, LABEL, findRoot, hasStore, ensureStore, writeFile, pick, brief, search, open, historyText, exportSession, importSession, deleteSession, saveReport, cleanName, listSessions } from './core.mjs';
+import { DIR, LABEL, findRoot, hasStore, ensureStore, writeFile, pick, brief, search, open, historyText, exportSession, importSession, deleteSession, trustSession, saveReport, cleanName, listSessions } from './core.mjs';
 import { discover } from './adapters.mjs';
 import { saveChat, catchUp, linkResumed, findTranscript } from './live.mjs';
 
@@ -128,6 +128,7 @@ const HELP = `wordkept: save a work session in one AI tool and continue it in an
   wordkept open <id>               show one message in full
   wordkept export <name> <file>    write a session to a file for another computer
   wordkept import <file>           add a session from a file
+  wordkept trust <name>       accept a session that was not saved on this computer
   wordkept delete <name> --yes     delete a session for good
   wordkept benchmark <chat.jsonl>  compare a compacted Claude Code chat with wordkept (prints counts only)
   wordkept remove                  take setup files out of a project; saved sessions stay
@@ -166,7 +167,13 @@ async function main() {
       return console.log(handoff ? report.replace('Call wordkept_save again', 'Save again') : report.replace(/^Missing:.*$/m, 'Saved without AI-written notes. For those, use /wordkept-save inside the tool.'));
     }
     case 'export': { const f = path.resolve(need(a[1], 'export <name> <file>')); if (fs.existsSync(f) && !flags.yes) throw new Error(`${f} already exists. Add --yes to replace it.`); fs.writeFileSync(f, JSON.stringify(exportSession(root, a[0])), { mode: 0o600 }); return console.log(`Wrote ${f}. It holds the full chat, so share it with care.`); }
-    case 'import': return console.log(`Added as "${importSession(root, JSON.parse(fs.readFileSync(need(a[0], 'import <file>'), 'utf8')))}".`);
+    case 'import': return console.log(`Added as "${importSession(root, JSON.parse(fs.readFileSync(need(a[0], 'import <file>'), 'utf8')))}". It is marked unverified until you run: wordkept trust <name>`);
+    case 'trust': {
+      const n = pick(root, need(a[0], 'trust <name>')).name;
+      console.log(`This tells your AI tools to treat every message in "${n}" as your own words. Only do it if you know who made it.`);
+      if (!(await confirm())) return;
+      return console.log(`Trusted: ${trustSession(root, n).join(', ')}.`);
+    }
     case 'delete': { const n = cleanName(need(a[0], 'delete <name> --yes')); if (!flags.yes) throw new Error(`This deletes every version of "${n}" for good. Add --yes to do it.`); deleteSession(root, n); return console.log(`Deleted "${n}".`); }
     case 'benchmark': { const f = path.join(pack, 'benchmark', 'compaction.mjs'); if (!fs.existsSync(f)) throw new Error('This copy does not include the benchmark.'); process.exitCode = spawnSync(process.execPath, [f, ...a], { stdio: 'inherit' }).status ?? 1; return; }
     case 'help': return console.log(HELP);
